@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foodlay Offline POS — Documentation</title>
+  <link rel="stylesheet" href="source/assets/css/docs.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖥️</text></svg>" />
+</head>
+<body>
+
+<!-- ============================================================
+     NAVBAR
+     ============================================================ -->
+<header class="navbar">
+  <a class="brand" href="index.html">
+    <span style="font-size:1.5rem;">🍽️</span>
+    <span>Foodlay POS<span class="brand-dot">.</span></span>
+  </a>
+  <nav>
+    <a href="index.html" class="active">Home</a>
+    <a href="source/pages/pos-app.html">POS Application</a>
+  </nav>
+  <div class="nav-actions">
+    <button class="btn-icon menu-toggle" title="Toggle menu" aria-label="Toggle menu">☰</button>
+    <button class="btn-icon theme-toggle" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+  </div>
+</header>
+
+<!-- ============================================================
+     HOME CONTENT
+     ============================================================ -->
+<main class="page-home">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="badge-version">v1.0 — Addon for Foodlay</div>
+    <h1>Foodlay Offline POS <span>Documentation</span></h1>
+    <p>
+      Technical reference for the Foodlay Offline POS — a desktop point-of-sale application
+      for restaurants and food businesses that keeps selling even when the internet goes down.
+    </p>
+  </div>
+
+  <!-- Cards Grid -->
+  <div class="cards-grid">
+
+    <!-- POS App Card -->
+    <div class="card">
+      <div class="card-icon teal">🖥️</div>
+      <h3>POS Application</h3>
+      <p>
+        Offline-first desktop POS built with <span class="mark">Electron</span>,
+        <span class="mark">Vue 3</span>, and <span class="mark">SQLite</span>.
+        Syncs products and orders with the Foodlay admin &amp; web panel server.
+        Supports thermal receipt printing, parked carts, coupon codes, customer lookup, and more.
+      </p>
+      <div class="actions">
+        <span class="pill">Electron</span>
+        <span class="pill">Vue 3</span>
+        <span class="pill">SQLite</span>
+        <span class="pill">Tailwind CSS</span>
+        <span class="pill">Pinia</span>
+        <span class="pill">Offline-first</span>
+        <span class="pill">Thermal Printer</span>
+      </div>
+      <a href="source/pages/pos-app.html" class="btn-link">View Documentation →</a>
+    </div>
+
+    <!-- Dependency Card -->
+    <div class="card">
+      <div class="card-icon orange">⚠️</div>
+      <h3>Server Dependency</h3>
+      <p>
+        Foodlay Offline POS is an <strong>addon</strong> — it <em>cannot run standalone</em>.
+        It requires the <strong>Foodlay Admin &amp; Web Panel</strong> to be installed and
+        running on a server. The POS pulls its product catalog from the server and pushes
+        completed orders back to it.
+      </p>
+      <div class="actions">
+        <span class="pill">Laravel</span>
+        <span class="pill">REST API</span>
+        <span class="pill">JWT Auth</span>
+      </div>
+      <a href="source/pages/pos-app.html#server-dependency" class="btn-link">Learn more →</a>
+    </div>
+
+    <!-- Features Card -->
+    <div class="card">
+      <div class="card-icon green">✅</div>
+      <h3>Key Features</h3>
+      <ul class="support-list">
+        <li><span class="icon">📡</span> Offline-first — sell without internet</li>
+        <li><span class="icon">🔄</span> Auto sync when back online</li>
+        <li><span class="icon">🧾</span> Thermal receipt printing</li>
+        <li><span class="icon">🛒</span> Parked carts (hold &amp; resume)</li>
+        <li><span class="icon">🎟️</span> Offline coupon validation</li>
+        <li><span class="icon">👤</span> Walk-in &amp; customer lookup</li>
+        <li><span class="icon">💳</span> Cash, card, wallet, payment link</li>
+        <li><span class="icon">⌨️</span> Full keyboard shortcuts</li>
+      </ul>
+    </div>
+
+    <!-- Platforms Card -->
+    <div class="card">
+      <div class="card-icon purple">💻</div>
+      <h3>Supported Platforms</h3>
+      <ul class="support-list">
+        <li><span class="icon">🍎</span> macOS — DMG / ZIP installer</li>
+        <li><span class="icon">🪟</span> Windows — NSIS installer (.exe)</li>
+        <li><span class="icon">🐧</span> Linux — DEB / AppImage</li>
+      </ul>
+      <p style="margin-top:14px;font-size:.85rem;">
+        Node.js &amp; npm are required for development builds.
+        Distribution builds are standalone executables — no runtime needed.
+      </p>
+      <a href="source/pages/pos-app.html#installation" class="btn-link">Installation guide →</a>
+    </div>
+
+  </div>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Dayonesoft — Foodlay Offline POS Documentation</p>
+</footer>
+
+<script src="source/assets/js/docs.js"></script>
+</body>
+</html>

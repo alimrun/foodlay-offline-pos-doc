@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POS Application — Foodlay Offline POS Docs</title>
+  <link rel="stylesheet" href="../assets/css/docs.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖥️</text></svg>" />
+</head>
+<body>
+
+<!-- ============================================================
+     NAVBAR
+     ============================================================ -->
+<header class="navbar">
+  <a class="brand" href="../../index.html">
+    <span style="font-size:1.5rem;">🍽️</span>
+    <span>Foodlay POS<span class="brand-dot">.</span></span>
+  </a>
+  <nav>
+    <a href="../../index.html">Home</a>
+    <a href="pos-app.html" class="active">POS Application</a>
+  </nav>
+  <div class="nav-actions">
+    <button class="btn-icon menu-toggle" title="Toggle menu" aria-label="Toggle sidebar">☰</button>
+    <button class="btn-icon theme-toggle" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+  </div>
+</header>
+
+<!-- ============================================================
+     PAGE LAYOUT
+     ============================================================ -->
+<div class="scroll-progress"><div class="scroll-progress-bar"></div></div>
+<div class="page-doc">
+
+  <!-- ---- Sidebar ---- -->
+  <aside class="sidebar">
+    <div class="sidebar-search">
+      <span class="search-icon">🔍</span>
+      <input id="search" type="search" placeholder="Search sections… ( / )" />
+    </div>
+
+    <h4>Contents</h4>
+    <nav>
+      <ul class="toc">
+        <li><a href="#introduction">Introduction</a></li>
+        <li><a href="#server-dependency">Server Dependency</a></li>
+        <li><a href="#technology-stack">Technology Stack</a></li>
+        <li><a href="#system-features">System Features</a></li>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+        <li><a href="#configuration">Configuration</a></li>
+        <li><a href="#first-launch">First Launch</a></li>
+        <li><a href="#using-the-pos">Using the POS</a></li>
+        <li><a href="#sync">Data Sync</a></li>
+        <li><a href="#thermal-printer">Thermal Printer</a></li>
+        <li><a href="#keyboard-shortcuts">Keyboard Shortcuts</a></li>
+        <li><a href="#settings">Settings</a></li>
+        <li><a href="#building-distributable">Building Installer</a></li>
+        <li><a href="#project-structure">Project Structure</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <!-- ---- Main Content ---- -->
+  <section class="content">
+
+    <!-- ========================================================
+         INTRODUCTION
+         ======================================================== -->
+    <h2 id="introduction">Introduction</h2>
+
+    <p>
+      <strong>Foodlay Offline POS</strong> is a desktop point-of-sale application for restaurants
+      and food businesses. It is built as an <span class="mark">Electron</span> application, meaning
+      it runs as a native desktop app on <strong>Windows</strong>, <strong>macOS</strong>, and
+      <strong>Linux</strong>.
+    </p>
+
+    <p>
+      The POS is <strong>offline-first</strong>: it stores the full product catalog and all new
+      orders in a local <span class="mark">SQLite</span> database. Cashiers can take orders at full
+      speed even when the internet is down. Once the connection is restored, pending orders are
+      automatically pushed to the server in the background.
+    </p>
+
+    <div class="alert alert-warning">
+      <span class="alert-icon">⚠️</span>
+      <div>
+        <strong>This is an addon — it cannot run standalone.</strong> Foodlay Offline POS requires
+        a running instance of the <strong>Foodlay Admin &amp; Web Panel</strong> (the Laravel server)
+        to be accessible. The POS authenticates against the server, pulls its catalog from it, and
+        posts completed orders back to it. Without the server, the app cannot log in or load any products.
+      </div>
+    </div>
+
+    <h3>What the POS Does</h3>
+    <ul class="list">
+      <li><strong>Pulls catalog</strong> — products, categories, coupons, and business settings from the Foodlay admin server</li>
+      <li><strong>Stores everything locally</strong> — in a SQLite database so the cashier can work offline</li>
+      <li><strong>Takes orders</strong> — with support for variants, add-ons, coupons, customer lookup, and delivery addresses</li>
+      <li><strong>Parks sales</strong> — saves the current cart to resume later (e.g. "Table 5")</li>
+      <li><strong>Prints receipts</strong> — on any ESC/POS-compatible thermal printer</li>
+      <li><strong>Syncs orders back</strong> — replays each pending order against the server's POS cart API when online</li>
+    </ul>
+
+    <!-- ========================================================
+         SERVER DEPENDENCY
+         ======================================================== -->
+    <h2 id="server-dependency">Server Dependency</h2>
+
+    <p>
+      Foodlay Offline POS is a client-side addon for the <strong>Foodlay platform</strong>. It
+      does not have its own backend — it talks to the same REST API that the Foodlay Admin Panel uses.
+    </p>
+
+    <h3>What the Server Provides</h3>
+    <table class="doc-table">
+      <thead>
+        <tr><th>Server Resource</th><th>Endpoint Used by POS</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Authentication</td><td><code>POST /api/v1/admin/auth/login</code></td><td>Cashier logs in with admin credentials; receives a JWT token</td></tr>
+        <tr><td>Product Catalog</td><td><code>GET /api/v1/admin/item</code></td><td>Downloads all items (with variants, add-ons, discounts, images)</td></tr>
+        <tr><td>Categories</td><td><code>GET /api/v1/admin/category</code></td><td>Downloads all categories for the sidebar filter</td></tr>
+        <tr><td>Coupons</td><td><code>GET /api/v1/admin/coupon</code></td><td>Downloads active coupons for offline validation at checkout</td></tr>
+        <tr><td>Business Settings</td><td><code>GET /api/v1/admin/business/setup</code></td><td>Downloads currency code, symbol, decimal precision</td></tr>
+        <tr><td>Customer Search</td><td><code>GET /api/v1/admin/customer</code></td><td>Live search when online; recently-seen customers cached locally</td></tr>
+        <tr><td>Customer Wallet</td><td><code>GET /api/v1/admin/customer/{id}/wallet</code></td><td>Checks wallet balance at checkout (online only)</td></tr>
+        <tr><td>Order Push</td><td>POS cart API (<code>/admin/pos/cart</code>, <code>/admin/pos/checkout</code>)</td><td>Replays pending local orders onto the server</td></tr>
+      </tbody>
+    </table>
+
+    <h3>How Order Sync Works</h3>
+    <p>
+      Because the Foodlay admin panel's POS flow is <em>stateful</em> (the server keeps a
+      per-cashier cart that is finalized at checkout), the POS replays each local order as a
+      multi-step sequence:
+    </p>
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          <strong>Clear existing cart</strong> — <code>DELETE /admin/pos/cart</code>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Set order type</strong> — <code>PATCH /admin/pos/cart/order-type</code>
+          (<code>takeaway</code> or <code>home_delivery</code>)
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Add each line item</strong> — <code>POST /admin/pos/cart/items</code>
+          (one request per product line, with variant and add-on selections)
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Set customer</strong> (optional) — <code>PATCH /admin/pos/cart/customer</code>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Finalize checkout</strong> — <code>POST /admin/pos/checkout</code>
+          (with payment method details). The server returns the created order.
+        </div>
+      </li>
+    </ol>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        Orders are identified locally by a <strong>UUID</strong> (<code>local_uuid</code>) so the
+        POS knows exactly which orders have been pushed and which are still pending. The server's
+        order ID is stored back after a successful sync.
+      </div>
+    </div>
+
+    <h3>Network State Behavior</h3>
+    <table class="doc-table">
+      <thead>
+        <tr><th>Feature</th><th>Online</th><th>Offline</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Login</td><td>Works — authenticates against server</td><td>Blocked — requires server</td></tr>
+        <tr><td>Product catalog</td><td>Up to date from last sync</td><td>Works from local SQLite cache</td></tr>
+        <tr><td>Placing orders</td><td>Saved locally, sync in background</td><td>Saved locally, queued for sync</td></tr>
+        <tr><td>Customer search</td><td>Live API search</td><td>Cached customers only</td></tr>
+        <tr><td>Wallet balance</td><td>Fetched live</td><td>Not available</td></tr>
+        <tr><td>Receipt printing</td><td>Available</td><td>Available</td></tr>
+        <tr><td>Parked carts</td><td>Available</td><td>Available</td></tr>
+        <tr><td>Coupon validation</td><td>From local cache</td><td>From local cache</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ========================================================
+         TECHNOLOGY STACK
+         ======================================================== -->
+    <h2 id="technology-stack">Technology Stack</h2>
+
+    <table class="doc-table">
+      <thead>
+        <tr><th>Layer</th><th>Technology</th><th>Version</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>App Shell</td><td>Electron</td><td>^33.2.0</td></tr>
+        <tr><td>Build Tool</td><td>electron-vite</td><td>^2.3.0</td></tr>
+        <tr><td>Frontend Framework</td><td>Vue 3 (Composition API)</td><td>^3.5.13</td></tr>
+        <tr><td>Routing</td><td>Vue Router</td><td>^4.4.5</td></tr>
+        <tr><td>State Management</td><td>Pinia</td><td>^2.2.6</td></tr>
+        <tr><td>CSS Framework</td><td>Tailwind CSS</td><td>^3.4.16</td></tr>
+        <tr><td>Local Database</td><td>SQLite via better-sqlite3</td><td>^11.5.0</td></tr>
+        <tr><td>HTTP Client</td><td>Axios</td><td>^1.7.7</td></tr>
+        <tr><td>Thermal Printing</td><td>node-thermal-printer</td><td>^4.4.4</td></tr>
+        <tr><td>Persistent Settings</td><td>electron-store</td><td>^8.2.0</td></tr>
+        <tr><td>Date Utility</td><td>Day.js</td><td>^1.11.13</td></tr>
+        <tr><td>Distribution Builder</td><td>electron-builder</td><td>^25.1.8</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Architecture Overview</h3>
+    <p>
+      The app follows Electron's two-process model. The <strong>main process</strong> (Node.js)
+      owns all privileged resources: SQLite, the file system, printer access, and outbound HTTP
+      calls to the Foodlay server. The <strong>renderer process</strong> (Vue 3 SPA) handles all UI.
+      The two communicate exclusively through a typed IPC bridge exposed via the
+      <code>contextBridge</code> preload.
+    </p>
+
+    <pre class="code">
+Main Process (Node.js)
+├── SQLite database (better-sqlite3)
+│   ├── products, categories, coupons
+│   ├── orders, order_items
+│   ├── parked_carts, customers
+│   └── sync_meta (last sync timestamps, currency)
+├── SyncService  — pulls catalog, pushes orders via Axios
+├── PrinterService  — ESC/POS receipt printing
+├── AuthStore  — JWT token, persisted via electron-store
+└── IPC handlers  — bridges all DB + printer + sync + auth calls
+
+Renderer Process (Vue 3 SPA)
+├── Views: Login, POS, Orders, Settings
+├── Pinia stores: auth, cart, products, sync, network, settings, brand
+├── Components: Cart, ProductGrid, CheckoutDialog, ParkedCartsButton, …
+└── window.api  — contextBridge proxy to IPC handlers
+</pre>
+
+    <!-- ========================================================
+         SYSTEM FEATURES
+         ======================================================== -->
+    <h2 id="system-features">System Features</h2>
+
+    <h3>POS Screen</h3>
+    <ul class="list">
+      <li>Product grid with category sidebar filter and real-time search by name or SKU</li>
+      <li>Product cards show price, discount badge, stock status, and variant/add-on indicators</li>
+      <li>Tap or click a product to add it to cart; products with variants or add-ons open a configuration dialog</li>
+      <li>Cart panel with live subtotal, tax, discount, and grand total</li>
+      <li>Order type toggle — <strong>Takeaway</strong> or <strong>Home Delivery</strong></li>
+      <li>Delivery address form (required when order type is Home Delivery)</li>
+      <li>Customer picker — search live (online) or pick from recently-seen cache (offline); walk-in guest option</li>
+      <li>Coupon code entry with offline validation against the locally cached coupon list</li>
+    </ul>
+
+    <h3>Checkout &amp; Payment</h3>
+    <ul class="list">
+      <li><strong>Cash</strong> — enter tendered amount; live change-due calculation</li>
+      <li><strong>Card</strong> — optional last 4 digits capture for records</li>
+      <li><strong>Wallet</strong> — fetches customer wallet balance live (online only); validates sufficient funds</li>
+      <li><strong>Send Payment Link</strong> — selects a gateway (Stripe, SSLCommerz, etc.) and sends a payment link to the customer's email when the order syncs</li>
+    </ul>
+
+    <h3>Order Confirmation &amp; Receipt</h3>
+    <ul class="list">
+      <li>Post-checkout confirmation dialog shows order ID, type, payment method, totals, tendered amount, and change due</li>
+      <li>Explicit <strong>Print Receipt</strong> button — receipt is never printed automatically to avoid waste</li>
+      <li><strong>Print Again</strong> for reprint without re-placing the order</li>
+      <li><strong>Start New Sale</strong> clears the cart and returns to the POS screen</li>
+    </ul>
+
+    <h3>Parked Carts</h3>
+    <ul class="list">
+      <li>Park the current cart with an optional label (e.g. "Table 5" or "Mary")</li>
+      <li>Parked carts are stored in the local SQLite database — they survive app restarts</li>
+      <li>Resume a parked cart at any time; restores all items, quantities, variants, and add-ons</li>
+      <li>Multiple carts can be parked simultaneously</li>
+    </ul>
+
+    <h3>Order History</h3>
+    <ul class="list">
+      <li>Lists the 100 most recent local orders with ID, date, total, and sync status</li>
+      <li>Sync status shows <strong>Synced</strong>, <strong>Pending</strong>, or <strong>Failed</strong></li>
+      <li>Manual <strong>Push Pending</strong> button forces an immediate sync attempt (online only)</li>
+      <li>Failed orders display the server error message for diagnosis</li>
+    </ul>
+
+    <h3>Catalog Sync</h3>
+    <ul class="list">
+      <li>Pulls categories, products (with variants, add-ons, discounts), coupons, and currency settings</li>
+      <li>Product images are downloaded and cached locally in the background — no network required to display them after first sync</li>
+      <li>Soft-deleted products on the server are hidden in the POS after a full sync</li>
+      <li>Incremental sync resumes from the last known timestamp</li>
+      <li>Status bar shows last sync time and a manual <strong>Sync Now</strong> button</li>
+    </ul>
+
+    <h3>Localization</h3>
+    <p>The POS UI is available in <strong>5 languages</strong> with full RTL support for Arabic:</p>
+    <table class="doc-table">
+      <thead><tr><th>Language</th><th>Code</th><th>Direction</th></tr></thead>
+      <tbody>
+        <tr><td>English</td><td><code>en</code></td><td>LTR</td></tr>
+        <tr><td>Bengali</td><td><code>bn</code></td><td>LTR</td></tr>
+        <tr><td>Spanish</td><td><code>es</code></td><td>LTR</td></tr>
+        <tr><td>Arabic</td><td><code>ar</code></td><td>RTL</td></tr>
+        <tr><td>Hindi</td><td><code>hi</code></td><td>LTR</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ========================================================
+         PREREQUISITES
+         ======================================================== -->
+    <h2 id="prerequisites">Prerequisites</h2>
+
+    <h3>Server-Side (Required)</h3>
+    <div class="alert alert-warning">
+      <span class="alert-icon">⚠️</span>
+      <div>
+        The Foodlay Admin &amp; Web Panel <strong>must be installed and running</strong> on a
+        server before setting up the POS. The server's API URL is baked into the POS app at
+        build time via the <code>VITE_API_BASE_URL</code> environment variable. You will need
+        this URL before building or distributing the desktop app.
+      </div>
+    </div>
+
+    <table class="doc-table">
+      <thead>
+        <tr><th>Requirement</th><th>Detail</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Foodlay Admin &amp; Web Panel</td><td>Installed, running, and accessible from the POS machine</td></tr>
+        <tr><td>Admin User Account</td><td>A valid admin email and password to log in on the POS</td></tr>
+        <tr><td>Server URL</td><td>The base API URL, e.g. <code>https://pos.yourrestaurant.com/api/v1</code></td></tr>
+        <tr><td>POS Feature Enabled</td><td>The Foodlay admin panel must have the POS module active (check Modules settings)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Developer Machine (for Building the Package)</h3>
+    <table class="doc-table">
+      <thead>
+        <tr><th>Tool</th><th>Minimum Version</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Node.js</td><td>18 LTS</td><td>20 LTS recommended</td></tr>
+        <tr><td>npm</td><td>9+</td><td>Bundled with Node.js</td></tr>
+        <tr><td>Xcode Command Line Tools (macOS)</td><td>—</td><td>Required to compile <code>better-sqlite3</code> native addon</td></tr>
+        <tr><td>Visual Studio Build Tools (Windows)</td><td>2019+</td><td>Required to compile <code>better-sqlite3</code> native addon</td></tr>
+      </tbody>
+    </table>
+
+    <h3>End-User Machine (to Run the Distributed App)</h3>
+    <ul class="list">
+      <li>No Node.js or runtime installation required — the Electron distribution bundles everything</li>
+      <li>Minimum 200 MB disk space for the app + local database</li>
+      <li>Network access to the Foodlay server for initial login and catalog sync</li>
+      <li>A supported thermal printer (optional) connected via USB, network, or serial</li>
+    </ul>
+
+    <!-- ========================================================
+         INSTALLATION
+         ======================================================== -->
+    <h2 id="installation">Installation</h2>
+
+    <h3>Installing the Application</h3>
+    <p>
+      Customers receive a pre-built installer package produced by the Dayonesoft build pipeline.
+      Extract the ZIP you received and run the installer for your platform:
+    </p>
+    <ul class="list">
+      <li><strong>Windows:</strong> Run the <code>.exe</code> installer; it installs silently and creates a desktop shortcut.</li>
+      <li><strong>macOS:</strong> Open the <code>.dmg</code> and drag <em>Foodlay POS</em> to Applications. On first launch, right-click → Open to bypass Gatekeeper.</li>
+      <li><strong>Linux:</strong> Install the <code>.deb</code> with <code>sudo dpkg -i foodlay-pos_*.deb</code>, or run the <code>.AppImage</code> directly after marking it executable.</li>
+    </ul>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        The server URL (<code>VITE_API_BASE_URL</code>) is already baked into your installer
+        package by Dayonesoft at build time — no further configuration is needed before
+        running the app.
+      </div>
+    </div>
+
+    <!-- ========================================================
+         CONFIGURATION
+         ======================================================== -->
+    <h2 id="configuration">Configuration</h2>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        The installer package you received from Dayonesoft is pre-configured with the correct
+        server URL. No environment file editing is required. All cashier-facing settings
+        (printer, language, appearance) are configured from inside the running application.
+      </div>
+    </div>
+
+    <h3>Runtime Settings (Stored in electron-store)</h3>
+    <p>
+      Settings that the cashier configures after installation are persisted on-device using
+      <code>electron-store</code> (JSON files in the OS user data directory). These include:
+    </p>
+    <table class="doc-table">
+      <thead><tr><th>Setting</th><th>Storage File</th><th>Set Via</th></tr></thead>
+      <tbody>
+        <tr><td>JWT auth token &amp; user</td><td><code>foodlay-pos-auth.json</code></td><td>Login screen</td></tr>
+        <tr><td>Thermal printer config</td><td><code>foodlay-pos-printer.json</code></td><td>Settings → Printer</td></tr>
+        <tr><td>UI language</td><td>SQLite <code>sync_meta</code> table</td><td>Settings → Language</td></tr>
+        <tr><td>Primary color theme</td><td>SQLite <code>sync_meta</code> table</td><td>Settings → Appearance</td></tr>
+        <tr><td>Currency &amp; sync metadata</td><td>SQLite <code>sync_meta</code> table</td><td>Pulled from server</td></tr>
+      </tbody>
+    </table>
+
+    <h4>User Data Location by OS</h4>
+    <table class="doc-table">
+      <thead><tr><th>Platform</th><th>Path</th></tr></thead>
+      <tbody>
+        <tr><td>Windows</td><td><code>%APPDATA%\foodlay-desktop-pos\</code></td></tr>
+        <tr><td>macOS</td><td><code>~/Library/Application Support/foodlay-desktop-pos/</code></td></tr>
+        <tr><td>Linux</td><td><code>~/.config/foodlay-desktop-pos/</code></td></tr>
+      </tbody>
+    </table>
+    <p>The SQLite database file (<code>database.db</code>) and electron-store JSON files all live in this directory.</p>
+
+    <!-- ========================================================
+         FIRST LAUNCH
+         ======================================================== -->
+    <h2 id="first-launch">First Launch</h2>
+
+    <h3>Login</h3>
+    <p>
+      On first launch the app shows the <strong>Login</strong> screen. Sign in using your
+      Foodlay admin account credentials (the same email and password you use for the web admin panel).
+    </p>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        The JWT token is stored locally on the machine in the user-data directory. Only sign in
+        on workstations you trust. The token is automatically invalidated and the cashier is
+        redirected to the login screen if it expires or the server rejects it.
+      </div>
+    </div>
+
+    <h3>Initial Catalog Sync</h3>
+    <p>
+      After a successful login, the POS automatically detects that the local database is empty and
+      triggers a full catalog sync:
+    </p>
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          <strong>Business settings</strong> — currency code, symbol, decimal digits
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Categories</strong> — all categories, paginated in batches of 200
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Products</strong> — all items with variants, add-ons, discounts, and images
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Coupons</strong> — all active coupons for offline validation
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Images</strong> — product images are downloaded and cached locally in
+          the background (up to 500 images, 6 concurrent downloads). The POS is fully
+          usable before image caching completes.
+        </div>
+      </li>
+    </ol>
+    <p>
+      The status bar at the bottom of the screen shows sync progress. Once complete, the POS
+      screen is ready to use.
+    </p>
+
+    <!-- ========================================================
+         USING THE POS
+         ======================================================== -->
+    <h2 id="using-the-pos">Using the POS</h2>
+
+    <h3>POS Screen Layout</h3>
+    <pre class="code">
+┌──────────────────────────────────────────────────────────────┐
+│  [Status Bar — network indicator · last sync · Sync Now]      │
+├──────────────────┬───────────────────────────────────────────┤
+│                  │  [Search Bar]                              │
+│  Categories      │  [Product Grid]                            │
+│  Sidebar         │                                            │
+│                  │  Product Card  Product Card  Product Card  │
+│  [All]           │  Product Card  Product Card  Product Card  │
+│  [Category 1]    │  …                                         │
+│  [Category 2]    │                                            │
+│  …               ├───────────────────────────────────────────┤
+│                  │  [Cart Panel]                              │
+│                  │  Customer · Order Type · Items · Totals    │
+│                  │  [Parked ▾]   [Checkout]                  │
+└──────────────────┴───────────────────────────────────────────┘
+</pre>
+
+    <h3>Adding Products to the Cart</h3>
+    <ul class="list">
+      <li>Click or tap a <strong>product card</strong> to add it to the cart with quantity 1</li>
+      <li>Products marked <strong>variants</strong> or <strong>add-ons</strong> open a selection dialog before adding to cart</li>
+      <li>Use the <strong>+ / −</strong> buttons in the cart to adjust quantities</li>
+      <li>The <strong>Search Bar</strong> filters products by name or SKU in real time (press <kbd>/</kbd> to focus)</li>
+      <li>Click a <strong>category</strong> in the sidebar to filter the grid</li>
+    </ul>
+
+    <h3>Order Type</h3>
+    <p>
+      The order type toggle in the cart panel switches between <strong>Takeaway</strong> and
+      <strong>Home Delivery</strong>. When Home Delivery is selected, a delivery address form
+      appears (name and phone are required). The selected order type is forwarded to the server
+      on sync.
+    </p>
+
+    <h3>Adding a Customer</h3>
+    <ul class="list">
+      <li>Click <strong>+ Add customer</strong> in the cart header to open the customer picker</li>
+      <li>When online, search customers live by name, email, or phone</li>
+      <li>When offline, only recently-seen cached customers are available</li>
+      <li>Select <strong>Walk-in</strong> for anonymous guests (no account required)</li>
+      <li>The customer is attached to the order when it syncs, enabling wallet payment and order history</li>
+    </ul>
+
+    <h3>Applying a Coupon</h3>
+    <ul class="list">
+      <li>Press <kbd>D</kbd> or click the discount icon in the cart to open the coupon entry</li>
+      <li>Type the coupon code and press Enter or click <em>Apply</em></li>
+      <li>Validation runs entirely locally — no internet required. The POS checks expiry, minimum order value, and active status against the local coupon cache</li>
+      <li>A valid coupon deducts the discount from the cart total</li>
+    </ul>
+
+    <h3>Checkout</h3>
+    <p>
+      Press <kbd>Enter</kbd> or click the <strong>Checkout</strong> button to open the checkout dialog.
+      Select a payment method and fill in any required fields:
+    </p>
+    <table class="doc-table">
+      <thead><tr><th>Method</th><th>Required Input</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Cash</td><td>Tendered amount (optional)</td><td>Shows live change-due calculation</td></tr>
+        <tr><td>Card</td><td>Last 4 digits (optional)</td><td>Must be exactly 4 digits if entered</td></tr>
+        <tr><td>Wallet</td><td>None</td><td>Customer required; fetches balance live (online only)</td></tr>
+        <tr><td>Send Payment Link</td><td>Gateway + customer email</td><td>Link is sent when order syncs; requires internet</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Click <strong>Place Order</strong> to save the order locally with
+      <code>sync_status = "pending"</code>. The order is immediately available in the
+      Order History view and will sync to the server when online.
+    </p>
+
+    <h3>Parked Carts</h3>
+    <p>
+      Press <kbd>P</kbd> or click the <strong>Parked</strong> button to park the current cart.
+      Enter an optional label (e.g. "Table 5") to identify it later. The cart is saved to SQLite
+      and the POS screen clears for a new sale. To resume, click <strong>Parked ▾</strong> and
+      select a cart.
+    </p>
+
+    <!-- ========================================================
+         SYNC
+         ======================================================== -->
+    <h2 id="sync">Data Sync</h2>
+
+    <h3>Automatic vs Manual Sync</h3>
+    <ul class="list">
+      <li>The POS monitors network connectivity continuously via the <code>online</code> / <code>offline</code> browser events</li>
+      <li>When connectivity is restored, the status bar updates and a sync can be triggered</li>
+      <li>Click <strong>Sync Now</strong> in the status bar to run a full sync immediately</li>
+      <li>In the Orders view, click <strong>Push Pending</strong> to push only the pending orders without re-downloading the catalog</li>
+    </ul>
+
+    <h3>Sync Events</h3>
+    <p>
+      The <code>SyncService</code> emits IPC events during sync that the renderer uses to update
+      the status bar in real time:
+    </p>
+    <table class="doc-table">
+      <thead><tr><th>Event</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>categories:start / done</code></td><td>Category pull started / finished</td></tr>
+        <tr><td><code>products:start / done</code></td><td>Product pull started / finished</td></tr>
+        <tr><td><code>coupons:start / done</code></td><td>Coupon pull started / finished</td></tr>
+        <tr><td><code>settings:start / done</code></td><td>Business settings pull started / finished</td></tr>
+        <tr><td><code>images:start / done / error</code></td><td>Background image caching progress</td></tr>
+        <tr><td><code>push:start / done</code></td><td>Order push batch started / finished</td></tr>
+        <tr><td><code>push:order-synced</code></td><td>Individual order successfully pushed; includes server_id</td></tr>
+        <tr><td><code>push:error</code></td><td>Individual order push failed; includes error message</td></tr>
+        <tr><td><code>auth:invalidated</code></td><td>Server rejected the JWT token; user is logged out</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Order Sync Failure Handling</h3>
+    <ul class="list">
+      <li>Failed orders are marked <code>sync_status = "failed"</code> with the server's error message stored in <code>sync_error</code></li>
+      <li>Failed orders are retried on the next sync run</li>
+      <li>Orders are retried up to 50 at a time per sync cycle</li>
+      <li>If a product in a pending order has no <code>product_id</code> (server item ID), the push will fail with a descriptive error — this means the product was created locally without a server counterpart</li>
+    </ul>
+
+    <!-- ========================================================
+         THERMAL PRINTER
+         ======================================================== -->
+    <h2 id="thermal-printer">Thermal Printer</h2>
+
+    <h3>Supported Printer Types</h3>
+    <p>
+      The POS uses <code>node-thermal-printer</code> which supports any
+      <span class="mark">ESC/POS</span>-compatible thermal printer:
+    </p>
+    <table class="doc-table">
+      <thead><tr><th>Printer Type</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td>EPSON</td><td>Epson TM-T20, TM-T82, TM-T88 series (most common)</td></tr>
+        <tr><td>STAR</td><td>Star TSP100, TSP650 series</td></tr>
+        <tr><td>Any ESC/POS compatible printer</td><td>BIXOLON, Custom, Citizen, Sewoo, etc.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Supported Connection Types</h3>
+    <table class="doc-table">
+      <thead><tr><th>Interface Format</th><th>Example</th><th>When to Use</th></tr></thead>
+      <tbody>
+        <tr><td><code>printer:&lt;PrinterName&gt;</code></td><td><code>printer:ReceiptPrinter</code></td><td>Windows shared / OS printer queue</td></tr>
+        <tr><td><code>tcp://&lt;ip&gt;:&lt;port&gt;</code></td><td><code>tcp://192.168.1.10:9100</code></td><td>Network (Ethernet / Wi-Fi) printer</td></tr>
+        <tr><td><code>/dev/usb/lp0</code></td><td><code>/dev/usb/lp0</code></td><td>USB raw device path (Linux)</td></tr>
+        <tr><td><code>/dev/tty.usbserial</code></td><td><code>/dev/tty.usbserial-0001</code></td><td>USB serial (macOS)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Configuring the Printer</h3>
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          Go to <strong>Settings → Printer</strong> in the POS application.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          Enter the <strong>Interface</strong> string for your printer connection type (see table above).
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          Select the <strong>Printer Type</strong> (EPSON or STAR). Default is EPSON.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          Select the <strong>Character Set</strong>. The default <code>PC852_LATIN2</code> works
+          for most printers. Change if your receipt shows garbled characters.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          Set the <strong>Paper Width</strong> in characters (default 48 for 80mm paper; use 32 for 58mm paper).
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          Click <strong>Save</strong>, then click <strong>Test Print</strong> to verify the
+          connection. A test receipt will be printed with a timestamp.
+        </div>
+      </li>
+    </ol>
+
+    <h3>Receipt Format</h3>
+    <p>Each receipt includes:</p>
+    <ul class="list">
+      <li>Store name and address (from business settings)</li>
+      <li>Order number and date/time</li>
+      <li>Line items with quantity and line total</li>
+      <li>Subtotal, tax, and grand total</li>
+      <li>Payment method</li>
+      <li>Optional footer text</li>
+    </ul>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        If no printer is configured, receipt printing is silently simulated (logged to the
+        console). The POS checkout flow is not blocked by a missing printer.
+      </div>
+    </div>
+
+    <!-- ========================================================
+         KEYBOARD SHORTCUTS
+         ======================================================== -->
+    <h2 id="keyboard-shortcuts">Keyboard Shortcuts</h2>
+
+    <p>Keyboard shortcuts are active when <strong>no text input is focused</strong> and no dialog is open.</p>
+
+    <table class="doc-table">
+      <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>/</kbd></td><td>Focus the product search bar</td></tr>
+        <tr><td><kbd>D</kbd></td><td>Open coupon/discount entry</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Open customer picker</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Toggle order type (Takeaway ↔ Home Delivery)</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Clear cart (only if cart has items)</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Park current sale (only if cart has items)</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Open checkout dialog</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Start new sale (only after order confirmation)</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Show keyboard shortcuts help dialog</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Blur focused input or close open dialog</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ========================================================
+         SETTINGS
+         ======================================================== -->
+    <h2 id="settings">Settings</h2>
+
+    <h3>Sync Status</h3>
+    <p>
+      The Settings page shows a read-only summary of the last sync timestamps for products,
+      categories, coupons, settings, and order pushes. Use this to verify that the catalog is
+      current.
+    </p>
+
+    <h3>Printer</h3>
+    <p>See the <a href="#thermal-printer">Thermal Printer</a> section for full configuration details.</p>
+
+    <h3>Appearance</h3>
+    <ul class="list">
+      <li>Select from 8 preset accent colors or enter a custom hex color</li>
+      <li>The chosen color is applied across all UI elements (buttons, active states, badges)</li>
+      <li>The color preference is saved in the local database and persists across restarts</li>
+    </ul>
+
+    <h3>Language</h3>
+    <p>Select the interface language from the dropdown. The change takes effect immediately without a restart. Supported: English, Bengali, Spanish, Arabic, Hindi.</p>
+
+    <h3>Sign Out</h3>
+    <p>
+      Click <strong>Sign out</strong> in the navigation to clear the stored JWT token and return
+      to the login screen. Local data (orders, products, parked carts) is <strong>not</strong>
+      deleted on sign-out — only the authentication token is cleared.
+    </p>
+
+    <!-- ========================================================
+         BUILDING DISTRIBUTABLE
+         ======================================================== -->
+    <h2 id="building-distributable">Building a Distribution Package</h2>
+
+    <p>
+      If you have received the Foodlay Offline POS source package you can build a native
+      installer (<code>.dmg</code>, <code>.exe</code>, <code>.deb</code> / <code>.AppImage</code>)
+      yourself. The steps below walk through the full process from extracting the source to
+      producing a ready-to-install binary.
+    </p>
+
+    <div class="alert alert-warning">
+      <span class="alert-icon">⚠️</span>
+      <div>
+        <strong>Build on the target platform.</strong> macOS installers (<code>.dmg</code>) must
+        be built on macOS. Windows installers (<code>.exe</code>) must be built on Windows.
+        Linux packages can be built on Linux. Cross-platform builds are not supported.
+      </div>
+    </div>
+
+    <h3>Build Prerequisites</h3>
+
+    <table class="doc-table">
+      <thead>
+        <tr><th>Tool</th><th>Minimum Version</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Node.js</td><td>18 LTS</td><td>20 LTS recommended — <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a></td></tr>
+        <tr><td>npm</td><td>9+</td><td>Bundled with Node.js; run <code>npm -v</code> to verify</td></tr>
+        <tr>
+          <td>Native build tools</td>
+          <td>—</td>
+          <td>
+            Required to compile the <code>better-sqlite3</code> native addon:<br>
+            <strong>macOS:</strong> Xcode Command Line Tools (<code>xcode-select --install</code>)<br>
+            <strong>Windows:</strong> <a href="https://visualstudio.microsoft.com/visual-cpp-build-tools/" target="_blank" rel="noopener">Visual Studio Build Tools</a> with "Desktop development with C++"<br>
+            <strong>Linux:</strong> <code>sudo apt install build-essential python3</code>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Step-by-Step Build Guide</h3>
+
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          <strong>Extract the source package</strong><br>
+          Unzip the source package you received and open a terminal inside the extracted folder.
+<pre class="code">
+cd foodlay-offline-pos
+</pre>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Set your server URL</strong><br>
+          Create the environment file and set <code>VITE_API_BASE_URL</code> to your Foodlay
+          admin server's API base URL. This value is baked into the compiled app — every
+          machine running the installer will talk to this server.
+<pre class="code">
+cp .env.example .env
+</pre>
+          Open <code>.env</code> and edit the line:
+<pre class="code highlight">
+# No trailing slash. Must end with /api/v1
+VITE_API_BASE_URL=https://your-server.com/api/v1
+</pre>
+          <div class="alert alert-info" style="margin-top:10px;">
+            <span class="alert-icon">ℹ️</span>
+            <div>
+              If your Foodlay admin panel is at <code>https://admin.myrestaurant.com</code>
+              then the value should be <code>https://admin.myrestaurant.com/api/v1</code>.
+            </div>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Install dependencies</strong><br>
+          This downloads all Node.js packages and compiles the <code>better-sqlite3</code>
+          native addon for the current platform. It may take a few minutes on first run.
+<pre class="code">
+npm install
+</pre>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Build the installer</strong><br>
+          Run the command for your platform:
+<pre class="code">
+# macOS  →  produces .dmg and .zip inside release/
+npm run dist:mac
+
+# Windows  →  produces .exe (NSIS installer) inside release/
+npm run dist:win
+
+# Linux  →  produces .deb and .AppImage inside release/
+npm run dist:linux
+</pre>
+          The build first compiles the Electron app with <code>electron-vite</code>, then
+          packages it into a native installer with <code>electron-builder</code>.
+          Expect 2–5 minutes depending on your machine.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Locate the output</strong><br>
+          Finished installers are written to the <code>release/</code> folder:
+          <table class="doc-table" style="margin-top:10px;">
+            <thead><tr><th>Platform</th><th>Output file</th></tr></thead>
+            <tbody>
+              <tr><td>macOS</td><td><code>release/Foodlay POS-1.0.0.dmg</code></td></tr>
+              <tr><td>Windows</td><td><code>release/Foodlay POS Setup 1.0.0.exe</code></td></tr>
+              <tr><td>Linux (Debian/Ubuntu)</td><td><code>release/foodlay-pos_1.0.0_amd64.deb</code></td></tr>
+              <tr><td>Linux (universal)</td><td><code>release/Foodlay POS-1.0.0.AppImage</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+    </ol>
+
+    <h3>Installing the Built Package</h3>
+    <ul class="list">
+      <li><strong>macOS (.dmg):</strong> Open the DMG, drag <em>Foodlay POS</em> to Applications. On first launch right-click → Open to bypass Gatekeeper.</li>
+      <li><strong>Windows (.exe):</strong> Run the NSIS installer; it installs silently and adds a desktop shortcut.</li>
+      <li><strong>Linux (.deb):</strong> <code>sudo dpkg -i foodlay-pos_1.0.0_amd64.deb</code></li>
+      <li><strong>Linux (.AppImage):</strong> <code>chmod +x "Foodlay POS-1.0.0.AppImage" &amp;&amp; ./"Foodlay POS-1.0.0.AppImage"</code></li>
+    </ul>
+
+    <h3>Post-Build Verification Checklist</h3>
+    <ul class="checklist">
+      <li>Confirm the server (<code>VITE_API_BASE_URL</code>) is live and reachable from the target machine</li>
+      <li>Install and launch the app on a clean machine</li>
+      <li>Log in with an admin account and confirm login succeeds</li>
+      <li>Trigger a sync and confirm products and categories appear</li>
+      <li>Place a test order end-to-end and verify it appears in the Foodlay admin panel</li>
+      <li>If using a thermal printer, run a test print from Settings → Printer</li>
+    </ul>
+
+    <h3>Troubleshooting Build Errors</h3>
+
+    <h4>"better-sqlite3" failed to build</h4>
+    <ul class="list">
+      <li><strong>macOS:</strong> Run <code>xcode-select --install</code>, then <code>npm install</code> again</li>
+      <li><strong>Windows:</strong> Install Visual Studio Build Tools with the "Desktop development with C++" workload, then <code>npm install</code> again</li>
+      <li><strong>Linux:</strong> Run <code>sudo apt install build-essential python3</code>, then <code>npm install</code> again</li>
+    </ul>
+
+    <h4>Code-signing / notarization errors (macOS)</h4>
+    <ul class="list">
+      <li>If you do not have an Apple Developer certificate, set <code>CSC_IDENTITY_AUTO_DISCOVERY=false</code> before building to skip signing: <br><code>CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac</code></li>
+      <li>Unsigned apps require right-click → Open on first launch to bypass Gatekeeper</li>
+    </ul>
+
+    <h4>Windows Defender / antivirus blocks the .exe</h4>
+    <ul class="list">
+      <li>Unsigned NSIS installers may trigger a SmartScreen warning — click "More info" → "Run anyway"</li>
+      <li>Code-signing the exe with a trusted certificate eliminates this warning</li>
+    </ul>
+
+    <!-- ========================================================
+         PROJECT STRUCTURE
+         ======================================================== -->
+    <h2 id="project-structure">Project Structure</h2>
+
+<pre class="code">
+foodlay-offline-pos/
+├── .env                          ← VITE_API_BASE_URL (set by build pipeline)
+├── package.json                  ← Scripts, dependencies, electron-builder config
+├── electron.vite.config.js       ← electron-vite build config
+│
+├── src/
+│   ├── main/                     ← Electron main process (Node.js)
+│   │   ├── index.js              ← App entry point — creates BrowserWindow
+│   │   ├── protocol.js           ← Custom app:// protocol for local image serving
+│   │   ├── db/
+│   │   │   ├── connection.js     ← Opens / initializes the SQLite database
+│   │   │   ├── schema.js         ← Table definitions (idempotent DDL)
+│   │   │   └── repositories/
+│   │   │       ├── products.repo.js
+│   │   │       ├── categories.repo.js
+│   │   │       ├── orders.repo.js
+│   │   │       ├── coupons.repo.js
+│   │   │       ├── customers.repo.js
+│   │   │       ├── parkedCarts.repo.js
+│   │   │       └── meta.repo.js
+│   │   ├── services/
+│   │   │   ├── SyncService.js    ← Pulls catalog, pushes orders via Axios
+│   │   │   ├── PrinterService.js ← ESC/POS thermal printer wrapper
+│   │   │   ├── AuthStore.js      ← JWT token persistence (electron-store)
+│   │   │   └── ImageDownloader.js← Downloads &amp; caches product images locally
+│   │   └── ipc/
+│   │       └── registerIpc.js    ← All ipcMain handlers (DB, sync, auth, printer)
+│   │
+│   ├── preload/
+│   │   └── index.js              ← contextBridge — exposes window.api to renderer
+│   │
+│   ├── renderer/
+│   │   └── src/
+│   │       ├── main.js           ← Vue app entry point
+│   │       ├── App.vue           ← Root component — router-view + auth guard
+│   │       ├── router/
+│   │       │   └── index.js      ← Routes: /login, /pos, /orders, /settings
+│   │       ├── views/
+│   │       │   ├── Login.vue     ← Sign-in screen
+│   │       │   ├── Pos.vue       ← Main POS screen
+│   │       │   ├── Orders.vue    ← Order history + push-pending
+│   │       │   └── Settings.vue  ← Printer, appearance, language, sync status
+│   │       ├── stores/           ← Pinia stores
+│   │       │   ├── auth.js       ← Login, logout, token management
+│   │       │   ├── cart.js       ← Cart items, totals, coupon, customer
+│   │       │   ├── products.js   ← Products &amp; categories from SQLite
+│   │       │   ├── sync.js       ← Sync state, triggers
+│   │       │   ├── network.js    ← Online/offline detection
+│   │       │   ├── settings.js   ← Primary color preference
+│   │       │   └── brand.js      ← Store name, logo URL from sync_meta
+│   │       ├── components/
+│   │       │   ├── Cart.vue
+│   │       │   ├── ProductGrid.vue
+│   │       │   ├── CategorySidebar.vue
+│   │       │   ├── SearchBar.vue
+│   │       │   ├── CheckoutDialog.vue
+│   │       │   ├── VariantAddonDialog.vue
+│   │       │   ├── OrderConfirmationDialog.vue
+│   │       │   ├── ParkSaleDialog.vue
+│   │       │   ├── ParkedCartsButton.vue
+│   │       │   ├── CustomerPicker.vue
+│   │       │   ├── OrderTypeToggle.vue
+│   │       │   ├── StatusBar.vue
+│   │       │   └── ShortcutsHelpDialog.vue
+│   │       ├── composables/
+│   │       │   └── useShortcuts.js ← Global keyboard shortcut handler
+│   │       └── i18n/
+│   │           ├── index.js       ← i18n engine + locale switcher
+│   │           └── locales/       ← en.json, bn.json, es.json, ar.json, hi.json
+│   │
+│   └── shared/
+│       └── ipc-channels.js        ← IPC channel name constants (shared by main &amp; preload)
+│
+└── out/                           ← Compiled output (generated by electron-vite build)
+    ├── main/
+    ├── preload/
+    └── renderer/
+</pre>
+
+    <h3>SQLite Database Schema</h3>
+    <p>
+      The local SQLite database lives in the OS user-data directory as <code>database.db</code>.
+      Its schema is created/migrated idempotently on every app launch:
+    </p>
+    <table class="doc-table">
+      <thead><tr><th>Table</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>products</code></td><td>Full product catalog including price, tax rate, variants JSON, add-ons JSON, discount info</td></tr>
+        <tr><td><code>categories</code></td><td>Category tree with position ordering</td></tr>
+        <tr><td><code>orders</code></td><td>All POS orders with local UUID, sync status, payment info, and server ID after sync</td></tr>
+        <tr><td><code>order_items</code></td><td>Line items per order with variant/add-on snapshots</td></tr>
+        <tr><td><code>parked_carts</code></td><td>Serialized cart state snapshots for park-and-resume</td></tr>
+        <tr><td><code>customers</code></td><td>Recently-seen customer cache for offline search</td></tr>
+        <tr><td><code>coupons</code></td><td>Active coupon mirror for offline validation</td></tr>
+        <tr><td><code>sync_meta</code></td><td>Key-value store for last sync timestamps, currency settings, UI preferences</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ========================================================
+         TROUBLESHOOTING
+         ======================================================== -->
+    <h2 id="troubleshooting">Troubleshooting</h2>
+
+    <h3>App Won't Start / Blank Screen</h3>
+    <ul class="list">
+      <li>Open DevTools (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> or <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>I</kbd>) and check the console for errors</li>
+      <li>Delete the user data directory (see path above) to reset all local data and try again</li>
+      <li>Ensure <code>VITE_API_BASE_URL</code> was set correctly before the app was built</li>
+    </ul>
+
+    <h3>Login Fails — "Network Error" or "Cannot Reach Server"</h3>
+    <ul class="list">
+      <li>Verify that the Foodlay admin &amp; web panel server is running and accessible</li>
+      <li>Check that <code>VITE_API_BASE_URL</code> ends with <code>/api/v1</code> and has no trailing slash</li>
+      <li>Confirm the machine running the POS can reach the server URL (try opening it in a browser)</li>
+      <li>Check firewall rules — the POS needs outbound HTTP/HTTPS access to the server</li>
+      <li>If the server uses HTTPS with a self-signed certificate, the OS must trust it</li>
+    </ul>
+
+    <h3>Login Fails — "Invalid Credentials"</h3>
+    <ul class="list">
+      <li>Verify the email and password against the Foodlay admin panel login page</li>
+      <li>Ensure the user account has admin-level access (not just a customer account)</li>
+      <li>Check that the account is active and not banned in the admin panel</li>
+    </ul>
+
+    <h3>No Products After Login</h3>
+    <ul class="list">
+      <li>Click <strong>Sync Now</strong> in the status bar to trigger a manual catalog pull</li>
+      <li>Check that there are published products in the Foodlay admin panel</li>
+      <li>Verify the logged-in user has permission to access <code>/admin/item</code> and <code>/admin/category</code></li>
+      <li>Check for sync errors in the status bar — they are shown as red messages</li>
+    </ul>
+
+    <h3>Orders Stuck as "Pending" / Not Syncing</h3>
+    <ul class="list">
+      <li>Verify the machine is online (status bar shows green "Online" indicator)</li>
+      <li>Click <strong>Push Pending</strong> in the Orders view to trigger a manual push</li>
+      <li>Check the <strong>Failed</strong> orders for error messages — common causes:
+        <ul>
+          <li>Product was deleted on the server after the order was placed offline</li>
+          <li>Server validation failed (missing required delivery fields)</li>
+          <li>JWT token expired — sign out and sign back in, then retry</li>
+        </ul>
+      </li>
+      <li>A failed order can be retried by clicking <strong>Push Pending</strong> again after resolving the root cause</li>
+    </ul>
+
+    <h3>Printer Not Working</h3>
+    <ul class="list">
+      <li>Go to <strong>Settings → Printer</strong> and click <strong>Test Print</strong></li>
+      <li>Verify the <strong>Interface</strong> string is correct for your connection type (see <a href="#thermal-printer">Thermal Printer</a> section)</li>
+      <li>For network printers, check the printer is powered on and the IP/port is reachable (<code>ping 192.168.1.10</code>)</li>
+      <li>For USB printers on Linux, ensure the user has permission to access the device: <code>sudo chmod 666 /dev/usb/lp0</code></li>
+      <li>Try switching the <strong>Printer Type</strong> (EPSON vs STAR) if the test print output is garbled</li>
+      <li>Adjust <strong>Paper Width</strong> if the receipt is truncated or has extra whitespace</li>
+    </ul>
+
+    <h3>Product Images Not Showing</h3>
+    <ul class="list">
+      <li>Images are downloaded in the background after a sync — they may not appear immediately on first sync</li>
+      <li>If images never appear, verify the server's storage is correctly configured (public access, storage:link created)</li>
+      <li>The POS falls back to the remote URL if the local cache is missing — check that the server is accessible</li>
+    </ul>
+
+    <h3>JWT Token Keeps Expiring</h3>
+    <ul class="list">
+      <li>The JWT token is issued by the Foodlay server. When it expires, the POS detects it and automatically logs the cashier out</li>
+      <li>To extend token lifetime, increase <code>JWT_TTL</code> in the server's <code>.env</code></li>
+      <li>Alternatively, configure JWT refresh tokens on the server side</li>
+    </ul>
+
+    <h3>Need a Different Server URL</h3>
+    <ul class="list">
+      <li>The server URL is baked into the installer package at build time — contact Dayonesoft support to request a new build pointing at a different server</li>
+      <li>When the app detects a different server URL than the one it was built with, it automatically clears the cached JWT token and forces a re-login</li>
+      <li>Local orders, products, and parked carts in the database are not deleted when the server URL changes</li>
+    </ul>
+
+    <hr class="section-divider" />
+    <p style="color:var(--text-muted);font-size:.85rem;">
+      Need help? Contact <a href="mailto:support@dayonesoft.com">support@dayonesoft.com</a>
+      or visit the Dayonesoft support page.
+    </p>
+
+  </section>
+</div>
+
+<div class="doc-footer">
+  <p>&copy; 2026 Dayonesoft — Foodlay Offline POS Documentation</p>
+  <p style="margin-top:4px;">
+    <a href="../../index.html">Home</a> &nbsp;|&nbsp;
+    <a href="mailto:support@dayonesoft.com">Contact Support</a>
+  </p>
+</div>
+
+<button class="back-to-top" aria-label="Back to top" title="Back to top">&#8593;</button>
+
+<script src="../assets/js/docs.js"></script>
+</body>
+</html>
