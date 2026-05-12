@@ -50,6 +50,7 @@
         <li><a href="#prerequisites">Prerequisites</a></li>
         <li><a href="#installation">Installation</a></li>
         <li><a href="#configuration">Configuration</a></li>
+        <li><a href="#branding">Branding &amp; White-label</a></li>
         <li><a href="#first-launch">First Launch</a></li>
         <li><a href="#using-the-pos">Using the POS</a></li>
         <li><a href="#sync">Data Sync</a></li>
@@ -433,6 +434,270 @@ Renderer Process (Vue 3 SPA)
       </tbody>
     </table>
     <p>The SQLite database file (<code>database.db</code>) and electron-store JSON files all live in this directory.</p>
+
+    <!-- ========================================================
+         BRANDING & WHITE-LABEL
+         ======================================================== -->
+    <h2 id="branding">Branding &amp; White-label</h2>
+
+    <p>
+      The POS has <strong>two layers of branding</strong>. The first is the
+      <em>runtime brand</em> — the store name and logo shown in the UI, which
+      are pulled automatically from the Foodlay admin panel and require no
+      code change. The second is the <em>build-time brand</em> — the app name
+      displayed by the OS (title bar, taskbar, installer, About screen) and
+      the app icon, which must be changed in the source before building.
+    </p>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        <strong>Store name and logo are automatic.</strong> Once the Foodlay admin panel has a
+        business name and logo configured, the POS picks them up on first sync and shows them
+        on the login screen and receipt header — no code changes needed.
+      </div>
+    </div>
+
+    <!-- ── 1. App Name ──────────────────────────────────────── -->
+    <h3>1 — Change the App Name</h3>
+    <p>The app name appears in five places. Change all five to keep them consistent:</p>
+
+    <h4>package.json</h4>
+    <p>This is the master source for the installer and OS integration:</p>
+<pre class="code highlight">
+{
+  "name": "foodlay-desktop-pos",        ← internal npm package name (no spaces)
+  "description": "...",                 ← shown in some OS package managers
+  "build": {
+    "appId": "com.foodlay.desktop.pos", ← unique reverse-domain ID (change for your brand)
+    "productName": "Foodlay POS"        ← displayed name in installer &amp; OS
+  }
+}
+</pre>
+    <p>
+      Change <code>"productName"</code> to your app name (e.g. <code>"MyBrand POS"</code>).
+      Change <code>"appId"</code> to a unique reverse-domain string for your company
+      (e.g. <code>"com.mybrand.pos"</code>). Change <code>"name"</code> to a lowercase
+      slug (e.g. <code>"mybrand-pos"</code>).
+    </p>
+
+    <div class="alert alert-warning">
+      <span class="alert-icon">⚠️</span>
+      <div>
+        The <code>appId</code> is used by the OS to store user data. If you change it after
+        users already have the app installed, the OS will treat it as a new application and
+        create a fresh user-data directory — existing local orders and settings will not carry
+        over automatically.
+      </div>
+    </div>
+
+    <h4>src/main/index.js — window title</h4>
+    <p>The title shown in the OS title bar and taskbar while the app is running:</p>
+<pre class="code">
+// Line ~71 — BrowserWindow options
+title: "Foodlay POS",   ← change to your app name
+</pre>
+
+    <h4>src/main/index.js — Windows App User Model ID</h4>
+    <p>Used by Windows to group taskbar buttons and associate notifications:</p>
+<pre class="code">
+// Line ~95
+electronApp.setAppUserModelId("com.foodlay.desktop.pos");  ← match your appId
+</pre>
+
+    <h4>src/renderer/index.html — browser tab title</h4>
+    <p>The title shown in the Electron window's title bar during loading:</p>
+<pre class="code">
+&lt;title&gt;Foodlay POS&lt;/title&gt;   ← change to your app name
+</pre>
+
+    <h4>src/renderer/src/stores/brand.js — UI fallback name</h4>
+    <p>
+      The name displayed in the UI (login screen, header) when the server has
+      not been reached yet (cold offline boot). Change the default so
+      unsynced machines show the right name:
+    </p>
+<pre class="code">
+const DEFAULT_NAME = "Foodlay POS";   ← change to your brand name
+</pre>
+
+    <!-- ── 2. App Icon ──────────────────────────────────────── -->
+    <h3>2 — Change the App Icon</h3>
+
+    <p>
+      electron-builder reads icons from the <code>build/</code> folder in the
+      project root. <strong>This folder does not exist yet</strong> — create it
+      and place your icon files inside before running <code>npm run dist</code>.
+    </p>
+
+    <h4>Required icon files</h4>
+    <table class="doc-table">
+      <thead>
+        <tr><th>File</th><th>Platform</th><th>Spec</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>build/icon.icns</code></td>
+          <td>macOS</td>
+          <td>
+            Apple Icon Image format. Must contain multiple sizes:
+            16×16, 32×32, 64×64, 128×128, 256×256, 512×512, 1024×1024 px.
+            Create from a 1024×1024 PNG using:
+            <code>iconutil</code> (macOS) or online converters.
+          </td>
+        </tr>
+        <tr>
+          <td><code>build/icon.ico</code></td>
+          <td>Windows</td>
+          <td>
+            Multi-resolution ICO file. Must contain: 16×16, 32×32, 48×48,
+            64×64, 128×128, 256×256 px layers. Create from a PNG using
+            tools like <a href="https://www.icoconverter.com" target="_blank" rel="noopener">icoconverter.com</a>
+            or ImageMagick.
+          </td>
+        </tr>
+        <tr>
+          <td><code>build/icon.png</code></td>
+          <td>Linux</td>
+          <td>
+            512×512 px PNG with transparency. Used for the
+            <code>.deb</code> and <code>.AppImage</code> desktop entry.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h4>Recommended workflow — start from one PNG</h4>
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          <strong>Design a 1024×1024 px PNG</strong> — square, with transparent background.
+          Save it as your master source; do not use this file directly as <code>icon.png</code>.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Generate icon.icns (macOS)</strong><br>
+          On macOS with Xcode tools installed:
+<pre class="code">
+mkdir MyIcon.iconset
+# Generate all required sizes from your master PNG (requires ImageMagick or sips)
+sips -z 16 16     master.png --out MyIcon.iconset/icon_16x16.png
+sips -z 32 32     master.png --out MyIcon.iconset/icon_16x16@2x.png
+sips -z 32 32     master.png --out MyIcon.iconset/icon_32x32.png
+sips -z 64 64     master.png --out MyIcon.iconset/icon_32x32@2x.png
+sips -z 128 128   master.png --out MyIcon.iconset/icon_128x128.png
+sips -z 256 256   master.png --out MyIcon.iconset/icon_128x128@2x.png
+sips -z 256 256   master.png --out MyIcon.iconset/icon_256x256.png
+sips -z 512 512   master.png --out MyIcon.iconset/icon_256x256@2x.png
+sips -z 512 512   master.png --out MyIcon.iconset/icon_512x512.png
+sips -z 1024 1024 master.png --out MyIcon.iconset/icon_512x512@2x.png
+iconutil -c icns MyIcon.iconset -o build/icon.icns
+</pre>
+          Alternatively use <strong>Icon Composer</strong>, <strong>Sketch</strong>,
+          or <strong>Figma</strong> export plugins.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Generate icon.ico (Windows)</strong><br>
+          Using ImageMagick (works on any platform):
+<pre class="code">
+magick master.png -define icon:auto-resize=256,128,64,48,32,16 build/icon.ico
+</pre>
+          Or use an online converter — upload your PNG and download a multi-resolution ICO.
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Create icon.png (Linux)</strong><br>
+          Resize your master to exactly 512×512:
+<pre class="code">
+sips -z 512 512 master.png --out build/icon.png   (macOS)
+magick master.png -resize 512x512 build/icon.png  (any platform)
+</pre>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <strong>Verify the build/ folder structure</strong>
+<pre class="code">
+build/
+├── icon.icns   ← macOS
+├── icon.ico    ← Windows
+└── icon.png    ← Linux
+</pre>
+          Then run your build command — electron-builder picks up the icons automatically.
+        </div>
+      </li>
+    </ol>
+
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>
+        If the <code>build/</code> folder or icon files are missing, electron-builder falls
+        back to the default Electron icon. The app will still build and run — it just shows
+        the generic Electron icon instead of yours.
+      </div>
+    </div>
+
+    <!-- ── 3. Receipt Header ────────────────────────────────── -->
+    <h3>3 — Change the Receipt / Printer Header</h3>
+    <p>
+      The store name printed at the top of every receipt is currently hardcoded.
+      Change it to match your brand in <code>src/renderer/src/views/Pos.vue</code>:
+    </p>
+<pre class="code">
+// ~line 234
+header: { storeName: "Foodlay POS" },   ← change to your store name
+</pre>
+    <p>
+      The receipt also supports an <code>address</code> field in the header object.
+      You can extend this line to include your address:
+    </p>
+<pre class="code">
+header: { storeName: "My Brand POS", address: "123 Main St, City" },
+</pre>
+    <p>
+      The test-print message in <code>src/main/services/PrinterService.js</code>
+      also carries the app name. Update it to match:
+    </p>
+<pre class="code">
+// ~line 119  (testPrint function)
+printer.println("Foodlay POS — printer test");   ← change to your app name
+</pre>
+
+    <!-- ── 4. Summary table ─────────────────────────────────── -->
+    <h3>4 — Full Branding Change Checklist</h3>
+    <table class="doc-table">
+      <thead>
+        <tr><th>What</th><th>File</th><th>Key / Line</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Installer &amp; OS app name</td><td><code>package.json</code></td><td><code>"productName"</code> inside <code>"build"</code></td></tr>
+        <tr><td>App bundle ID</td><td><code>package.json</code></td><td><code>"appId"</code> inside <code>"build"</code></td></tr>
+        <tr><td>npm package name</td><td><code>package.json</code></td><td>top-level <code>"name"</code></td></tr>
+        <tr><td>OS title bar &amp; taskbar</td><td><code>src/main/index.js</code></td><td><code>title:</code> in BrowserWindow options</td></tr>
+        <tr><td>Windows taskbar grouping</td><td><code>src/main/index.js</code></td><td><code>setAppUserModelId()</code></td></tr>
+        <tr><td>Window loading title</td><td><code>src/renderer/index.html</code></td><td><code>&lt;title&gt;</code> tag</td></tr>
+        <tr><td>UI fallback name (offline)</td><td><code>src/renderer/src/stores/brand.js</code></td><td><code>DEFAULT_NAME</code></td></tr>
+        <tr><td>macOS app icon</td><td><code>build/icon.icns</code></td><td>Create file (see above)</td></tr>
+        <tr><td>Windows app icon</td><td><code>build/icon.ico</code></td><td>Create file (see above)</td></tr>
+        <tr><td>Linux app icon</td><td><code>build/icon.png</code></td><td>Create file (see above)</td></tr>
+        <tr><td>Receipt store name</td><td><code>src/renderer/src/views/Pos.vue</code></td><td><code>header: { storeName: … }</code> ~line 234</td></tr>
+        <tr><td>Test print label</td><td><code>src/main/services/PrinterService.js</code></td><td><code>printer.println(…)</code> ~line 119</td></tr>
+      </tbody>
+    </table>
+
+    <div class="alert alert-success">
+      <span class="alert-icon">✅</span>
+      <div>
+        <strong>Store name and logo in the UI are automatic — no code change needed.</strong>
+        Once synced from the Foodlay admin panel (<em>Admin → Business Setup → Business Name
+        and Logo</em>), the POS login screen, header, and receipt all reflect your brand
+        without touching any source file.
+      </div>
+    </div>
 
     <!-- ========================================================
          FIRST LAUNCH
